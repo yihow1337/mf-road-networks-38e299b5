@@ -20,6 +20,7 @@ import is compiled again on every run):
 import gc
 import os
 import sys
+from itertools import islice
 
 try:
     from _heapq import heappush, heappop
@@ -46,8 +47,13 @@ def read_numbers(data):
     """Return every number of the input as one flat list of ints."""
     try:
         from _json import make_scanner
-        text = data.strip().translate(_COMMAS).decode("ascii")
-        numbers = make_scanner(_ScanContext())("[" + text + "]", 0)[0]
+        if data[-1:] == b"\n" and data[-2:-1].isdigit():
+            # The usual layout: the final LF becomes a comma, and a 0 that
+            # nothing reads closes the array without copying the input.
+            text = "[" + data.translate(_COMMAS).decode("ascii") + "0]"
+        else:
+            text = "[" + data.strip().translate(_COMMAS).decode("ascii") + "]"
+        numbers = make_scanner(_ScanContext())(text, 0)[0]
         if type(numbers) is list:
             return numbers
     except Exception:
@@ -57,22 +63,19 @@ def read_numbers(data):
 
 def solve(data):
     """Return the answer text for the whole test given its raw bytes."""
-    a = read_numbers(data)
-    t = a[0]
-    p = 1
+    # One iterator walks the flat number list; nothing is sliced or indexed.
+    it = iter(read_numbers(data))
     out = []
-    for _ in range(t):
-        n = a[p]
-        m = a[p + 1]
-        s = a[p + 2]
-        p += 3
-        hubs = a[p:p + s]
-        p += s
-        end = p + 3 * m
+    for _ in range(next(it)):
+        n = next(it)
+        m = next(it)
+        s = next(it)
+        hubs = list(islice(it, s))
         adj = [[] for _ in range(n)]
-        for u, e in zip(a[p:end:3], zip(a[p + 1:end:3], a[p + 2:end:3])):
+        # zip draws from its arguments left to right, so the outer zip takes
+        # u and the inner one takes (v, w): each road arrives as (u, (v, w)).
+        for u, e in islice(zip(it, zip(it, it)), m):
             adj[u].append(e)
-        p = end
 
         inf = n * 1000000 + 1
         dist = [inf] * n
