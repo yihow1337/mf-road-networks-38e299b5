@@ -89,6 +89,7 @@ def solve(data):
             if dist[h]:
                 dist[h] = 0
                 heap.append((0, h))
+        heap.sort()  # at most 10 entries; a sorted list is a valid heap
         # Lazy deletion: an entry whose distance is no longer the node's best
         # is outdated and skipped, so each node's roads are scanned once.
         while heap:
